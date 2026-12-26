@@ -1,0 +1,18 @@
+const assert=require('assert'),P=require('./logic.js');
+const near=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} vs ${b}`);
+const old='sku,price,pack,units\nA,2.00,1,1000\nB,12,12,600\nC,5,,\nD,1,,10';
+let r=P.compare(old,'sku,price,pack\nA,2.20,\nB,12,10\nC,4,\nE,9,',{threshold:3});
+const by=s=>r.rows.find(x=>x.sku===s);
+near(by('A').impact,200);near(by('A').pct,10);assert(by('A').flag);
+near(by('B').was,1);near(by('B').is,1.2);near(by('B').impact,120);assert(by('B').packChanged,'shrinking pack is an increase');
+assert.strictEqual(by('C').impact,null);near(by('C').change,-1);assert(!by('C').flag);
+near(r.impact,320);near(r.spend,2600);assert.strictEqual(r.added[0].sku,'E');assert.strictEqual(r.dropped[0].sku,'D');
+assert.strictEqual(r.up,2);assert.strictEqual(r.down,1);assert.strictEqual(r.withoutUnits,1);
+assert(!P.compare(old,'sku,price\nA,2.04',{threshold:3}).rows[0].flag,'small rise is under the threshold');
+assert.strictEqual(P.compare('sku,price\nA,0','sku,price\nA,1').rows[0].pct,null);
+assert(P.letter(r,'Acme').startsWith('Hello Acme,'));assert.strictEqual(P.letter(P.compare('','')),'');
+assert.strictEqual(P.compare(old,'sku,price\nA,x\nA,1\nA,2').errors.length,2);
+assert.strictEqual(P.compare(old,'').dropped.length,0);
+assert(P.exportRows(P.compare('sku,price\n=A,1','sku,price\n=A,2')).includes("'=A"));
+console.log('all tests passed');
+assert.strictEqual(P.unit(.81),'$0.81');assert.strictEqual(P.unit(.0125),'$0.0125');assert.strictEqual(P.unit(2),'$2.00');assert.strictEqual(P.unit(10.5),'$10.50');
